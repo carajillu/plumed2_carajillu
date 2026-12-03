@@ -101,7 +101,7 @@ def generate_maximal_set_B(A, r_max, r_min, num_candidates=1000):
     chain = topology.add_chain()
     for _ in range(B.shape[0]):
         residue = topology.add_residue("B", chain)
-        topology.add_atom("B", mdtraj.element.carbon, residue)  # Arbitrary element choice
+        topology.add_atom("He", mdtraj.element.helium, residue)  # Arbitrary element choice
     
     B_traj = mdtraj.Trajectory(B[None, :, :], topology)  # Add batch dimension
     
