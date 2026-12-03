@@ -152,9 +152,9 @@ void Probe::bring_to_centroid()
 
 void Probe::perturb_probe(unsigned step, vector<double> atoms_x,vector<double> atoms_y, vector<double> atoms_z)
 {
-  if (pertstride==0) // exit function if we are not doing pocket search
+  if (Kpert==0) // exit function if we are not doing pocket search
   {
-    pertype="none";
+    pertype="nokpert";
     return;
   }
 
@@ -163,7 +163,7 @@ void Probe::perturb_probe(unsigned step, vector<double> atoms_x,vector<double> a
    pertype="init_random";
    rand_pert();
   }
-  else if (step%pertstride==0)
+  else if (pertstride>0 and step%pertstride==0) // This is the only scenario in which PERTSTRIDE is used, and can be disabled by not setting PERTSTRIDE in plumed.dat
   {
    pertype="centroid";
    bring_to_centroid();
