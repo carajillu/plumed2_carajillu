@@ -31,9 +31,10 @@
 #include <chrono>
 #include <armadillo>
 #include <omp.h>
-#include "aidefunctions.h"
+
 
 // CV modules
+#include "aidefunctions.h"
 #include "probe.h"
 
 using namespace std;
@@ -658,7 +659,7 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
         probes[i].get_atoms_restart(protein_xyz);
        }
       }
-      else if (!ref_lig.empty()) // place probes on the coordinates of an input ligand
+      else if (!ref_lig.empty()) // place probes on the coordinates of an input ligand (can be a pdb file containing probes too)
       {
         for (unsigned i=0; i<nprobes; i++)
         {
@@ -670,18 +671,20 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
       }
       else if (atoms_init.size()!=0) // Place ALL probes in the geometric centre of a set of atoms
       {
-       for (unsigned j=0; j<init_j.size();j++)
+       if (atoms_init.size()!=nprobes)
        {
-        //cout << j << " " << init_j[j] << " " << getPosition(init_j[j])[0]<< " " << getPosition(init_j[j])[1]<< " " << getPosition(init_j[j])[2] <<  endl;
-        x+=getPosition(init_j[j])[0]/init_j.size();
-        y+=getPosition(init_j[j])[1]/init_j.size();
-        z+=getPosition(init_j[j])[2]/init_j.size();
+        cout << "NPROBES needs to match the nbumber of atoms in ATOMS_INIT. Exiting." << endl;
+        exit(1);
        }
        for (unsigned i = 0; i < nprobes; i++)
        {
-        probes[i].place_probe(x,y,z);
+          //cout << j << " " << init_j[j] << " " << getPosition(init_j[j])[0]<< " " << getPosition(init_j[j])[1]<< " " << getPosition(init_j[j])[2] <<  endl;
+          x=getPosition(init_j[i])[0];
+          y=getPosition(init_j[i])[1];
+          z=getPosition(init_j[i])[2];
+         probes[i].place_probe(x,y,z);
+         cout << "Probe " << i << " placed on atom " << init_j[i] << " at " << x << " " << y << " " << z << endl;
        }
-       cout << "All probes are initialised at point " << x << " " << y << " " << z << endl;
       }
       else 
       {
