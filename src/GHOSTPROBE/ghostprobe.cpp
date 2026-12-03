@@ -85,7 +85,6 @@ namespace PLMD
       bool noupdate;
       bool botch_derivatives;
       double kpert=0;
-      double kxplor=0;
       unsigned pertstride=0;
       string ref_lig;
       PDB lig_pdb;
@@ -177,7 +176,6 @@ namespace PLMD
       keys.add("optional", "HMIN", "");
       keys.add("optional", "DELTAH", "");
       keys.add("optional", "KPERT", "");
-      keys.add("optional", "KXPLOR", "");
       keys.add("optional", "PERTSTRIDE", "Do a full KPERT random perturbation every PERTSTRIDE steps");
       keys.add("optional","REF_LIG","Coordinates od reference ligand atoms to place the probes on.");
       keys.add("optional", "RESTART_FRAME", "");
@@ -412,11 +410,6 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
       }
       
       parse("PERTSTRIDE",pertstride);
-      parse("KXPLOR",kxplor);
-      if (kxplor)
-      {
-      cout << "Random perturbations of " << kxplor << " nm will be applied to all probes every" << pertstride << " steps" << endl;
-      }
 
       for (unsigned i = 0; i < nprobes; i++)
       {
@@ -425,7 +418,7 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
                                Rmax, deltaRmax,
                                Pmin, deltaP,
                                Hmin, deltaH, h_coeff,
-                               kpert, kxplor,pertstride,
+                               kpert,pertstride,
                                n_atoms));
         cout << "Probe " << i << " initialised" << endl;
       }

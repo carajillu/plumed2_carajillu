@@ -21,7 +21,7 @@ Probe::Probe(unsigned Probe_id, bool Restart_probes,
             double RMax, double DeltaRmax,
             double psimin, double deltapsi,
             double hmin, double deltah, vector<double> h_coeff,
-            double kpert, double kxplor, unsigned Pertstride,
+            double kpert, unsigned Pertstride,
             unsigned N_atoms)
 {
   probe_id=Probe_id;
@@ -38,7 +38,6 @@ Probe::Probe(unsigned Probe_id, bool Restart_probes,
   deltaH=deltah;
   H_coeff=h_coeff; // hydrophobicity coefficients for each atom in the PDB file
   Kpert=kpert;
-  //Kxplor=kxplor;
   pertstride=Pertstride;
 
   //allocate vectors
