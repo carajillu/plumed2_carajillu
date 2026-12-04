@@ -29,9 +29,8 @@ import numpy as np
 def calculate_mind(min_r: float, r: np.ndarray,
                    theta: float, 
                    Rmax: float, deltaRmax: float):
-   
-    n_atoms = len(r)
 
+    """
     # overlap safeguard
     if min_r < 0.01:
         mind = 0.0
@@ -41,15 +40,17 @@ def calculate_mind(min_r: float, r: np.ndarray,
         exp_rj = np.zeros(n_atoms)
 
         return mind
+    """
+    
+    n_atoms = len(r)
 
     # math trick to avoid overflow
     max_val = theta / min_r
 
     exp_rj = np.zeros(n_atoms)
+       
 
-    valid = r <= (Rmax + deltaRmax)
-
-    exp_rj[valid] = np.exp(theta / r[valid] - max_val)
+    exp_rj = np.exp(theta / r - max_val)
     sum_exp = np.sum(exp_rj)
 
     denom = max_val + np.log(sum_exp)
