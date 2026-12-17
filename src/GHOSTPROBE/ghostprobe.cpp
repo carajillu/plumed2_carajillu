@@ -115,6 +115,12 @@ namespace PLMD
       unsigned n_init=0;                     // number of atoms used in ATOMS_INIT
       vector<unsigned> init_j;             // Indices of atoms_init in getPositions()
 
+      vector<PLMD::AtomNumber> water; // Indices of water atoms to compensate for the forces on the protein atoms
+      unsigned n_water=0; // number of water atoms to compensate for the forces on the protein atoms
+      vector<double> d_water_dx;
+      vector<double> d_water_dy;
+      vector<double> d_water_dz;
+
       vector<Probe> probes; // This will contain all the spherical probes
       unsigned nprobes=0;     // number of spherical probes to use
 
@@ -162,7 +168,7 @@ namespace PLMD
       keys.addFlag("RESTART_PROBES", false, "Restart probe positions from stored coordinates");
       keys.addFlag("BOTCH_DERIVATIVES", false, "Botch the derivatives to separate them when using HARMONIC potentials ONLY");
       keys.add("atoms", "ATOMS", "Atoms to include in druggability calculations (start at 1)");
-      keys.add("atoms", "DXCLUDE", "Atoms that will experience the GHOSTPROBE force");
+      keys.add("atoms", "WATER", "Water atoms to compensate for the forces on the protein atoms");
       keys.add("atoms", "ATOMS_INIT", "Atoms in which the probes will be initially centered.");
       keys.add("optional","PDB","PDB file of the atoms involved, for hydrophobicity calculations");
       keys.add("optional", "NPROBES", "Number of probes to use");
@@ -251,6 +257,9 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
          restart_frame=0;  
       }
 
+      parseAtomList("WATER", water);
+      n_water = water.size();
+
       parseAtomList("ATOMS", atoms);
       n_atoms = atoms.size();
 
@@ -310,7 +319,13 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
         }
       }
 
-      cout << "Requesting " << atoms.size() << " atoms" << endl;
+      // add water to the list of atoms to request
+      for (unsigned j=0; j<n_water; j++)
+      {
+        atoms.push_back(water[j]);
+      }
+
+      cout << "Requesting " << atoms.size() << " atoms, including " << n_water << " water atoms." << endl;
       requestAtoms(atoms);
       cout << "--------- Initialising Ghostprobe Collective Variable -----------" << endl;
 
@@ -440,9 +455,9 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
 
       cout << "---------Initialisng Ghostprobe and its derivatives---------" << endl;
       Psi = 0;
-      d_Psi_dx = vector<double>(n_atoms, 0);
-      d_Psi_dy = vector<double>(n_atoms, 0);
-      d_Psi_dz = vector<double>(n_atoms, 0);
+      d_Psi_dx = vector<double>(n_atoms+n_water, 0);
+      d_Psi_dy = vector<double>(n_atoms+n_water, 0);
+      d_Psi_dz = vector<double>(n_atoms+n_water, 0);
 
       if (nocvcalc)
          cout << "WARNING: NOCVCALC flag has been included. CV will NOT be calculated." << endl;
@@ -477,134 +492,24 @@ This does not seem to be affected by the environment variable $PLUMED_NUM_THREAD
 
     void Ghostprobe::correct_derivatives()
     {
-    // Check which derivatives are not 0 and build vector L
-    L.fill(0); 
-    fill(dxnonull.begin(), dxnonull.end(), 0);
-    dxnonull_total=0;
-    for (unsigned j = 0; j < n_atoms; j++)
-    {
-     if (d_Psi_dx[j]==0. and d_Psi_dy[j]==0. and d_Psi_dz[j]==0.) //this will only skip the ones that are specifically set to 0
-         continue;
-     L[0]-=d_Psi_dx[j];
-     L[1]-=d_Psi_dy[j];
-     L[2]-=d_Psi_dz[j];
-     L[3]-=atoms_y[j]*d_Psi_dz[j]-atoms_z[j]*d_Psi_dy[j];
-     L[4]-=atoms_z[j]*d_Psi_dx[j]-atoms_x[j]*d_Psi_dz[j];
-     L[5]-=atoms_x[j]*d_Psi_dy[j]-atoms_y[j]*d_Psi_dx[j];
-     dxnonull[j]=1;
-     dxnonull_total++;
-    }
-    //cout << "Step " << step << ": L, before correction: " << L[0] << " " << L[1] << " " << L[2] << " " << L[3] << " " << L[4] << " " << L[5] << endl;    
-
-    //calculate the CV derivative component of the torques
-
-    // Build matrix A (see equations on Thesis2020 overleaf)
-    //cout << " Step " << step << ": Building matrix A" << endl;
-    A.set_size(6, 3 * dxnonull_total);
-    A.fill(0.0);
-    unsigned k=0;
-    for (unsigned j=0; j<n_atoms;j++)
-    {
-     if (!dxnonull[j])
-           continue;
-
-        A(0,k+0*dxnonull_total) = 1.0;
-        A(1,k+0*dxnonull_total) = 0.0;
-        A(2,k+ 0*dxnonull_total) = 0.0;
-        A(3,k+ 0*dxnonull_total) = 0.0;
-        A(4,k+ 0*dxnonull_total) = atoms_z[j];
-        A(5,k+ 0*dxnonull_total) = -atoms_y[j];
-        
-        A(0,k+ 1*dxnonull_total) = 0.0;
-        A(1,k+ 1*dxnonull_total) = 1.0;
-        A(2,k+ 1*dxnonull_total) = 0.0;
-        A(3,k+ 1*dxnonull_total) = -atoms_z[j];
-        A(4,k+ 1*dxnonull_total) = 0.0;
-        A(5,k+ 1*dxnonull_total) = atoms_x[j];
-        
-        A(0,k+ 2*dxnonull_total) = 0.0;
-        A(1,k+ 2*dxnonull_total) = 0.0;
-        A(2,k+ 2*dxnonull_total) = 1.0;
-        A(3,k+ 2*dxnonull_total) = atoms_y[j];
-        A(4,k+ 2*dxnonull_total) = -atoms_x[j];
-        A(5,k+ 2*dxnonull_total) = 0.0;
-
-        k++;
-    }
-    // Transpose A
-    At=arma::trans(A);
-
-    //cout << " Step " << step << ": calculating C" << endl;
-    c = At*arma::pinv(A*At)*L;
-
-    //cout << " Step " << step << ": Print corrections (before applying so we can see actual effect)" << endl;
-    if (dumpderivatives and step%probestride==0)
-    {
-     // Printing derivativesa and constants: we just want the atoms a correction is being applied to
-     ofstream wfile;
-     wfile.open("derivatives.csv",std::ios_base::app);
-     k=0;
-     for (unsigned j=0; j<n_atoms; j++)
-     {
-       if (!dxnonull[j])
-          continue;
-       wfile << step << " " << j << " " 
-             << d_Psi_dx[j] << " " << d_Psi_dy[j] << " " << d_Psi_dz[j] << " "
-             << c[k + 0 * dxnonull_total] << " " << c[k + 1 * dxnonull_total] << " "<< c[k + 2 * dxnonull_total] << " "
-             << endl;
-       k++;
-     }
-     wfile.close();
-    }
-
-    
-    //cout << " Step " << step << ": Applying correction" << endl;
-    k=0;
-    for (unsigned j = 0; j < n_atoms; j++)
-    {
-     if (!dxnonull[j])
-          continue;
-     d_Psi_dx[j] += c[k + 0 * dxnonull_total];
-     d_Psi_dy[j] += c[k + 1 * dxnonull_total];
-     d_Psi_dz[j] += c[k + 2 * dxnonull_total];
-     k++;
-    }
-
-    //cout << " Step " << step << ": Calculating residuals (negative cause they will be added to next correction) " << endl;
-    L.fill(0);
+    // Calculate the sum of derivatives among all protein atoms and store it in L
+    double sum_dx=0;
+    double sum_dy=0;
+    double sum_dz=0;
     for (unsigned j=0; j<n_atoms; j++)
     {
-     if (!dxnonull[j])
-        continue;
-     L[0]-=d_Psi_dx[j];
-     L[1]-=d_Psi_dy[j];
-     L[2]-=d_Psi_dz[j];
-     L[3]-=atoms_y[j]*d_Psi_dz[j]-atoms_z[j]*d_Psi_dy[j];
-     L[4]-=atoms_z[j]*d_Psi_dx[j]-atoms_x[j]*d_Psi_dz[j];
-     L[5]-=atoms_x[j]*d_Psi_dy[j]-atoms_y[j]*d_Psi_dx[j];
+      sum_dx += d_Psi_dx[j];
+      sum_dy += d_Psi_dy[j];
+      sum_dz += d_Psi_dz[j];
     }
-
-    if (dumpderivatives and step%probestride==0)
+    // Divide those sums by the number of water atomtoms and
+    // subtract the result from the derivatives of each water atom
+    for (unsigned j=0; j<n_water; j++)
     {
-     ofstream wfile;
-     wfile.open("residuals.csv",std::ios_base::app);
-     wfile << step << " " 
-             << L[0] << " " << L[1] << " " << L[2] << " " << L[3] << " " << L[4] << " " << L[5] 
-             << endl;
-     wfile.close();
+      d_Psi_dx[n_atoms+j] -= sum_dx/n_water;
+      d_Psi_dy[n_atoms+j] -= sum_dy/n_water;
+      d_Psi_dz[n_atoms+j] -= sum_dz/n_water;
     }
-    
-    if (fabs(L[0])>zero_tolerance or fabs(L[1])>zero_tolerance or fabs(L[2])>zero_tolerance or
-        fabs(L[3])>zero_tolerance or fabs(L[4])>zero_tolerance or fabs(L[5])>zero_tolerance)
-    {
-      cout << "Step " << step << ": Warning: removal of net forces and torques produce abnormally high residuals." << endl;
-      cout << "Residuals will be added to the total net force and torque for the next removal." << endl;
-      cout << "Sum forces: "  << L[0] << " " << L[1] << " " << L[2] << endl;
-      cout << "Sum torques: " << L[3] << " " << L[4] << " " << L[5] << endl;
-      //exit(0);
-    }
-
-    //cout << " Step " << step << ": Removed net forces and torques. New L: " << L[0] << " " << L[1] << " " << L[2] << " " << L[3] << " " << L[4] << " " << L[5] << endl << endl;
     return;
     }
 
