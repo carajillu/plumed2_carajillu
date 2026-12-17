@@ -27,8 +27,7 @@ import numpy as np
 
 
 def calculate_mind(min_r: float, r: np.ndarray,
-                   theta: float, 
-                   Rmax: float, deltaRmax: float):
+                   theta: float):
 
     """
     # overlap safeguard
